@@ -1,4 +1,4 @@
-/* EcoOils Mentari - Material Gate Pass backend (Google Apps Script)  v1.22
+/* EcoOils Mentari - Material Gate Pass backend (Google Apps Script)  v1.23
    Form EOSM-HSSE-FM003. Paste into Extensions > Apps Script of the "EcoOils Gate Pass Log" Google Sheet (personal Gmail account).
    Do NOT upload this file to GitHub (keep the repo to index.html and the static files only).
    Who calls this web app:
@@ -6,7 +6,7 @@
    - Public QR check: action 'verify' returns status only (no names, no ID numbers, no photos).
    - Patroli (guards): actions b_list / b_get / b_release, protected by the shared secret BRIDGE_SECRET (script property). The guard's name comes from Patroli's PIN login.
    - Admin (you): actions a_*, protected by the script property ADMIN_PIN. */
-var VERSION = 'v1.22';
+var VERSION = 'v1.23';
 var OFF = 7 * 3600000;      // Jakarta (WIB), no daylight saving
 var TZ = 'Asia/Jakarta';
 var P_HEAD = ['Ref', 'Created (WIB)', 'Date', 'Purpose', 'Carrier name', 'Carrier I/C no', 'Company', 'Vehicle no', 'Purpose of taking out', 'EcoOils dept', 'IC rep name', 'IC rep position', 'Items', 'Status', 'Token hash',
@@ -457,6 +457,24 @@ function admin_(a, b) {
       dr.push([s.ref, s.date, s.company, s.vehicle, s.status, s.items, s.createdAt, s.signedAt, s.decidedAt, s.purpose]);
     });
     return {ok: true, rows: dr.slice(-5000), total: dr.length, now: now, today: ymd_(now)};
+  }
+  if (a === 'a_ana') {   /* v1.23: analytics rows (timing, material, control) for the Admin Analytics screen, Admin PIN only */
+    var rsA = rows_(), daysA = Number(b.days) || 0, fromA = daysA ? ymd_(now - (daysA - 1) * 86400000) : '0000-00-00';
+    var itA = {}, shI = sh_('Items'), nI = shI.getLastRow();
+    if (nI > 1) shI.getRange(2, 1, nI - 1, 5).getValues().forEach(function (r) { var k = String(r[0]); (itA[k] || (itA[k] = [])).push([String(r[2]).slice(0, 60), Number(r[3]) || 0, String(r[4] || '')]); });
+    var outA = [];
+    rsA.forEach(function (v) {
+      if (String(v[PC['Date']]) < fromA) return;
+      var st = statusNow_(v, now), fl = [];
+      if (st === ST_REL) { try { fl = auditFlags_(v, rsA); } catch (e) { fl = []; } }
+      var dept = String(v[PC['EcoOils dept']] || ''), sec = /^Project/i.test(dept) ? 'Project' : (/^Operations/i.test(dept) ? 'Operations' : '');
+      outA.push([String(v[0]), String(v[PC['Date']]), String(v[PC['Company']]), String(v[PC['Vehicle no']]), st, Number(v[PC['Created ms']]) || 0, Number(v[PC['Signed ms']]) || 0, Number(v[PC['Decided ms']]) || 0,
+        String(v[PC['Decided by']] || ''), String(v[PC['Purpose']]), sec, String(v[PC['Carrier I/C no']] || '').indexOf('COURIER ') === 0 ? 1 : 0, fl.join(','),
+        st === ST_REJ || st === ST_CAN ? String(v[PC['Decision note']] || v[PC['Cancelled reason']] || '').slice(0, 80) : '', itA[String(v[0])] || [], String(v[PC['Purpose of taking out']] || '').slice(0, 60)]);
+    });
+    var au = {open: 0, overdue: 0, done: 0, inc: 0};
+    try { auditRows_().forEach(function (r) { var s2 = String(r.v[AC['Status']]); if (s2 === 'Open') au.open++; else if (s2 === 'Overdue') au.overdue++; else if (s2) au.done++; if (/inconsisten/i.test(s2) || /^Yes$/i.test(String(r.v[AC['Inconsistency']]))) au.inc++; }); } catch (e) {}
+    return {ok: true, rows: outA.slice(-3000), total: outA.length, now: now, today: ymd_(now), off: OFF, audit: au};
   }
   if (a === 'a_get') {
     var hit = rowOf_(b.ref);

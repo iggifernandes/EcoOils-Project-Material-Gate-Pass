@@ -224,5 +224,9 @@ const ag=m.call({action:'a_audit',pin:m.props.ADMIN_PIN_HASH?'482915':m.props.AD
 ok(ag.ok&&ag.counts.Inconsistency===1&&ag.counts.Done===1&&ag.counts.Open===1,'Admin sees the audit counts: '+JSON.stringify(ag.counts));
 P.rows.forEach(r=>{});const as=m.sheets.Audit.rows;as[as.length-1][m.ctx.AC['Assigned ms']]=Date.now()-20*3600000;
 const od=m.ctx.auditOverdue();ok(od>=0,'overdue check runs ('+od+')');
+P.rows.length;const an=m.call({action:'a_ana',pin:m.props.ADMIN_PIN_HASH?'482915':m.props.ADMIN_PIN,days:0});
+ok(an.ok&&Array.isArray(an.rows)&&an.rows.length>0&&an.rows[0].length===16&&an.off===25200000&&an.audit&&typeof an.audit.open==='number','a_ana returns pass rows with timing, flags, items and audit counts ('+an.rows.length+' rows)');
+ok(an.rows.some(r=>r[14].length>0&&r[14][0].length===3),'a_ana rows carry their items [name, qty, unit]');
+ok(m.call({action:'a_ana',pin:'000000',days:0}).ok!==true,'a_ana needs the Admin PIN');
 }
 console.log(fails?'FAILED '+fails:'ALL PASSED');

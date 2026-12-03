@@ -23,4 +23,16 @@ await page.fill('#rsP1','482915');await page.fill('#rsP2','482915');await page.c
 await page.waitForFunction(()=>/New PIN saved/.test(document.getElementById('vAdmin').innerText));ok(true,'new PIN saved');
 await page.fill('#adPin','482915');await page.click('#adGo');await page.waitForSelector('#adOut');ok(true,'login with the new PIN works');
 await page.click('#adAudit');await page.waitForFunction(()=>/Every evening/.test(document.getElementById('vAdmin').innerText));ok(true,'Admin Audit screen opens');
+const errs=[];page.on('pageerror',e=>errs.push(String(e)));
+await page.click('#auAuBack');
+await page.waitForSelector('#adAna');await page.click('#adAna');await page.waitForTimeout(1500);await page.waitForFunction(()=>/Timing, material and control/.test(document.getElementById('vAdmin').innerText));ok(true,'Admin Analytics screen opens');
+ok(await page.evaluate(()=>/No data yet/.test(document.getElementById('vAdmin').innerText)),'Analytics says No data yet when there are no passes');
+await page.evaluate(()=>{const T=Date.parse('2026-12-02T03:00:00Z');AD.ana.today='2026-12-03';AD.ana.rows=[
+['MGP-GSB-2612-0001','2026-12-02','GSB','BK 1234 AB','Released',T,T+600000,T+1500000,'Budi','A','Project',0,'',"",[['Steel pipe',10,'Pcs'],['Cable',200,'Meters']],'Scrap'],
+['MGP-GSB-2612-0002','2026-12-02','GSB','BK 1234 AB','Released',T,T+60000,T+90000,'Budi','B','Operations',0,'QUICK_RELEASE,AFTER_HOURS','',[['steel pipe',5,'Pcs']],'Rework'],
+['MGP-WEN-2612-0001','2026-12-02','WEN','HAND CARRY','Cancelled',T,0,0,'','A','',0,'','Wrong details',[['Laptop',1,'Units']],'Repair'],
+['MGP-KKS-2612-0001','2026-12-03','KKS','BL 9 WL','Awaiting signatures',T+86400000,0,0,'','A','Project',1,'','',[],'']];AD.ana.per=30;adminDraw();});
+for(const [t,re] of [['time',/Raised to signed copy/],['mat',/Most moved materials/],['ctl',/Control flags on released passes/],['co',/Contractors/]]){await page.click('[data-ant="'+t+'"]');await page.waitForFunction(r=>new RegExp(r,'i').test(document.getElementById('vAdmin').innerText),re.source);ok(true,'Analytics tab '+t+' draws');if(process.env.SHOT)await page.screenshot({path:'/tmp/ana_'+t+'.png',fullPage:true});}
+await page.click('[data-anp="7"]');ok(await page.evaluate(()=>!!document.getElementById('anCsv')),'7-day period and CSV button work');
+ok(!errs.length,'no page errors in Analytics '+errs.join(' | '));
 await br.close();console.log(fails?'FAILURES '+fails:'ALL PASSED');process.exit(fails?1:0);})();
