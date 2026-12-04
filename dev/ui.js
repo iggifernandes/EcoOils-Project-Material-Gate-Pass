@@ -190,7 +190,14 @@ ok((await p2.locator('#adPics img').count())===0,'admin pass screen does not loa
 ok((await p2.textContent('#vAdmin')).includes('RELEASED')&&(await p2.textContent('#vAdmin')).includes('Dedi'),'admin detail shows the audit trail');
 ok(await p2.evaluate(()=>{var b=document.getElementById('adList');return b&&document.getElementById('vAdmin').firstElementChild===b;}),'Admin pass screen: the back-to-list button is at the top');
 await p2.click('#adList');
-await p2.waitForSelector('[data-adsel]');const nRows=m.sheets.Passes.rows.length;await p2.check('[data-adsel="'+ref+'"]');ok((await p2.textContent('#adDelSel')).includes('(1)'),'admin can tick passes and see the Delete selected button');
+await p2.waitForSelector('[data-adsel]');
+{const src=m.sheets.Passes.rows.find(r=>r[0]===ref),cl=src.slice(),PCx=m.ctx.PC;cl[0]=ref.replace(/\d{4}$/,'9999');cl[PCx['Status']]='Cancelled';cl[PCx['Cancelled reason']]='test';cl[PCx['Signed IDs']]='';m.sheets.Passes.rows.push(cl);
+ await p2.evaluate(()=>adminLoad());await p2.waitForSelector('[data-adopen="'+cl[0]+'"]');await p2.click('[data-adopen="'+cl[0]+'"]');await p2.waitForSelector('#adReact');
+ ok(true,'Admin sees Re-activate on a cancelled pass');ok((await p2.locator('#adCancel').count())===0,'a cancelled pass has no Cancel button');
+ p2.once('dialog',d=>d.accept());await p2.click('#adReact');await p2.waitForFunction(()=>/active again/.test(document.getElementById('vAdmin').innerText));
+ ok((await p2.locator('#adReact').count())===0&&(await p2.locator('#adCancel').count())===1,'after re-activation the pass is open again (Cancel button back)');
+ await p2.click('#adList');await p2.waitForSelector('[data-adsel]');}
+const nRows=m.sheets.Passes.rows.length;await p2.check('[data-adsel="'+ref+'"]');ok((await p2.textContent('#adDelSel')).includes('(1)'),'admin can tick passes and see the Delete selected button');
 p2.once('dialog',d=>d.dismiss());await p2.click('#adDelSel');await p2.waitForTimeout(400);ok(m.sheets.Passes.rows.length===nRows,'cancelling the confirm deletes nothing');
 p2.once('dialog',d=>d.accept());await p2.click('#adDelSel');await p2.waitForFunction((r)=>!document.querySelector('[data-adsel="'+r+'"]'),ref);
 ok(m.sheets.Passes.rows.length===nRows-1&&m.trashed.includes(ref)&&(await p2.textContent('#vAdmin')).includes('Deleted: 1'),'admin delete removes the pass and trashes its Drive folder');

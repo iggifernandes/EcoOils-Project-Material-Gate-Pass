@@ -1,4 +1,4 @@
-var VERSION='v1.40';
+var VERSION='v1.41';
 var PHV=['front','load'];
 var EXV=['x1','x2','x3','x4'];
 var ALLV=PHV.concat(EXV);
@@ -911,11 +911,13 @@ function adPicsLoad(ref){
 }
 function adminDetailDraw(h){
   var d=AD.sel,p=d.pass;
+  if(AD.note)h+='<div class="note" style="font-weight:600">'+esc(AD.note)+'</div>';
   h+='<div class="ref" style="font-size:24px">'+esc(p.ref)+'</div><div>'+chip(p.status)+'</div><div class="card"><div class="kv"><span>'+esc(tr('compShort'))+'</span><span>'+esc(p.company)+'</span><span>'+esc(tr('vehShort'))+'</span><span>'+esc(vehTxt(p.vehicle))+'</span><span>'+esc(tr('driver'))+'</span><span>'+esc(p.carrier+' ('+p.icNo+')')+'</span><span>'+esc(tr('ecoDept'))+'</span><span>'+esc(p.dept)+'</span><span>'+esc(tr('icRepShort'))+'</span><span>'+esc(p.icRep+' '+p.icPos)+'</span><span>'+esc(tr('purposeText'))+'</span><span>'+esc(p.purposeText)+'</span>'+(p.decidedBy?'<span>'+esc(tr('releasedBy'))+'</span><span>'+esc(p.decidedBy+' · '+p.decidedAt)+(p.note?' · '+esc(p.note):'')+'</span>':'')+(d.lat!==''&&d.lat!=null?'<span>GPS</span><span>'+esc(d.lat+', '+d.lng)+'</span>':'')+'</div>';
   h+='<table class="it"><tr><th>#</th><th>'+esc(tr('itemName'))+'</th><th>'+esc(tr('qty'))+'</th><th>'+esc(tr('unit'))+'</th></tr>'+p.items.map(function(it,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(it.item)+'</td><td>'+esc(it.qty)+'</td><td>'+esc(it.unit)+'</td></tr>';}).join('')+'</table></div>';
   h+='<h2>'+esc(tr('links'))+'</h2><div>'+[['front',d.links.front],['load',d.links.load],['top',(d.links.old||[])[0]],['left',(d.links.old||[])[1]],['right',(d.links.old||[])[2]]].filter(function(x){return x[1]&&/^http/.test(x[1])&&!(x[0]==='top'&&x[1]===d.links.load);}).map(function(x){return '<a class="btn ghost sm" target="_blank" rel="noopener" href="'+esc(x[1])+'">'+esc(tr('ph_'+x[0]))+'</a>';}).join('')+d.links.signed.map(function(u,i){return '<a class="btn sm" target="_blank" rel="noopener" href="'+esc(u)+'">'+esc(tr('upload'))+' '+(i+1)+'</a>';}).join('')+'</div>';
   h+='<h2>'+esc(tr('signedCopy'))+'</h2><button class="btn ghost" id="adPicsBtn" type="button">'+esc(tr('showPics'))+'</button><div id="adPics" class="row2"></div>';
   h+='<h2>'+esc(tr('auditLog'))+'</h2><table class="it adm"><tr><th>Time</th><th>Event</th><th>By</th><th>Detail</th></tr>'+d.log.map(function(l){return '<tr><td>'+esc(l.t)+'</td><td>'+esc(l.ev)+'</td><td>'+esc(l.by)+'</td><td>'+esc(l.d)+'</td></tr>';}).join('')+'</table>';
+  if(p.status==='Cancelled')h+='<button class="btn" id="adReact" type="button">'+esc(tr('adminReact'))+'</button>';
   if(p.status==='Awaiting signatures'||p.status==='Pending release')h+='<button class="btn danger" id="adCancel" type="button">'+esc(tr('adminCancel'))+'</button>';
   h+='<button class="btn" id="adPrint" type="button">'+esc(tr('printAgain'))+'</button><button class="btn ghost" id="adPdf" type="button">'+esc(tr('dlPdf'))+'</button><button class="btn danger" id="adDel" type="button">'+esc(tr('adDelete'))+'</button><button class="btn ghost" id="adList" type="button">'+esc(tr('back'))+'</button>';
   $('vAdmin').innerHTML=h;
@@ -954,6 +956,7 @@ $('vAdmin').addEventListener('click',function(e){
   else if(t.id==='adList'){AD.sel=null;adminDraw();}
   else if(t.id==='adPicsBtn'){adPicsLoad(AD.sel.pass.ref);}
   else if(t.getAttribute('data-adopen')){api({action:'a_get',pin:AD.pin,ref:t.getAttribute('data-adopen')}).then(function(r){if(r&&r.ok){AD.sel=r;adminDraw();}else{AD.err=errText(r&&r.err);adminDraw();}});}
+  else if(t.id==='adReact'){if(!window.confirm(tr('reactAsk')))return;var rf=AD.sel.pass.ref;t.disabled=true;api({action:'a_reactivate',pin:AD.pin,ref:rf}).then(function(r){if(!r||!r.ok){AD.err=(r&&(r.err==='unknown'||r.err==='bad_action'||r.err==='action'))?tr('dbOldBack'):errText(r&&r.err);t.disabled=false;adminDraw();return;}api({action:'a_get',pin:AD.pin,ref:rf}).then(function(g){if(g&&g.ok)AD.sel=g;AD.err='';AD.note=tr('reactDone')+(r.dateMoved?' '+tr('reactDate').replace('{d}',r.date):'');adminDraw();});},function(){AD.err=tr('err_net');t.disabled=false;adminDraw();});}
   else if(t.id==='adCancel'){var why=window.prompt(tr('cancelWhy'),'');if(why===null)return;api({action:'a_cancel',pin:AD.pin,ref:AD.sel.pass.ref,reason:why}).then(function(r){AD.sel=null;adminLoad();});}
   else if(t.id==='adPrint'){var p=AD.sel.pass;p.siteLead=p.siteLead||CFG.siteLead;printPass(p);}
   else if(t.id==='adPdf'){var p2=AD.sel.pass;p2.siteLead=p2.siteLead||CFG.siteLead;pdfPass(p2,t);}

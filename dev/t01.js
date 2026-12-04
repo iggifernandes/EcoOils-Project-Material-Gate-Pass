@@ -60,6 +60,15 @@ ok(m.call({action:'cancel',ref:r1.ref,token:r1.token}).err==='not_open','cannot 
 // cancel before release
 const c=m.call({action:'cancel',ref:r2.ref,token:r2.token,reason:'wrong items'});
 ok(c.ok&&m.call({action:'verify',ref:r2.ref}).status==='Cancelled','IC can cancel an open pass');
+ok(m.call({action:'a_reactivate',pin:'000000',ref:r2.ref}).ok!==true,'re-activate needs the Admin PIN');
+ok(m.call({action:'a_reactivate',pin:m.props.ADMIN_PIN,ref:r1.ref}).err==='not_cancelled','only a Cancelled pass can be re-activated');
+const ra=m.call({action:'a_reactivate',pin:m.props.ADMIN_PIN,ref:r2.ref});
+ok(ra.ok&&ra.status==='Awaiting signatures'&&!ra.dateMoved&&m.call({action:'verify',ref:r2.ref}).status==='Awaiting signatures','Admin re-activates a cancelled pass today -> Awaiting signatures');
+ok(m.call({action:'a_get',pin:m.props.ADMIN_PIN,ref:r2.ref}).log.some(l=>l.ev==='REACTIVATED_ADMIN'),'re-activation is in the audit log');
+m.call({action:'cancel',ref:r2.ref,token:r2.token,reason:'again'});
+{const rw=m.sheets.Passes.rows.find(r=>r[0]===r2.ref);const di=m.ctx.PC['Date'];rw[di]='2026-01-05';
+ const rb=m.call({action:'a_reactivate',pin:m.props.ADMIN_PIN,ref:r2.ref});
+ ok(rb.ok&&rb.dateMoved&&rb.date===m.ctx.ymd_(Date.now())&&rb.status==='Awaiting signatures','an old cancelled pass is re-activated with today as its date ('+rb.date+')');}
 // reject path
 const r3=m.call(base);m.call({action:'signed',ref:r3.ref,token:r3.token,photos:[jpg]});
 const rj=m.call({action:'b_release',secret:sec,ref:r3.ref,by:'Rian',decision:'reject',reason:'quantity does not match'});

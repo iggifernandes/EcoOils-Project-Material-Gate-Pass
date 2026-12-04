@@ -1,4 +1,4 @@
-/* EcoOils Mentari - Material Gate Pass backend (Google Apps Script)  v1.23
+/* EcoOils Mentari - Material Gate Pass backend (Google Apps Script)  v1.24
    Form EOSM-HSSE-FM003. Paste into Extensions > Apps Script of the "EcoOils Gate Pass Log" Google Sheet (personal Gmail account).
    Do NOT upload this file to GitHub (keep the repo to index.html and the static files only).
    Who calls this web app:
@@ -6,7 +6,7 @@
    - Public QR check: action 'verify' returns status only (no names, no ID numbers, no photos).
    - Patroli (guards): actions b_list / b_get / b_release, protected by the shared secret BRIDGE_SECRET (script property). The guard's name comes from Patroli's PIN login.
    - Admin (you): actions a_*, protected by the script property ADMIN_PIN. */
-var VERSION = 'v1.23';
+var VERSION = 'v1.24';
 var OFF = 7 * 3600000;      // Jakarta (WIB), no daylight saving
 var TZ = 'Asia/Jakarta';
 var P_HEAD = ['Ref', 'Created (WIB)', 'Date', 'Purpose', 'Carrier name', 'Carrier I/C no', 'Company', 'Vehicle no', 'Purpose of taking out', 'EcoOils dept', 'IC rep name', 'IC rep position', 'Items', 'Status', 'Token hash',
@@ -491,6 +491,16 @@ function admin_(a, b) {
     setCell_(h2.row, 'Status', ST_CAN); setCell_(h2.row, 'Cancelled reason', clean_(b.reason, 200) || 'Cancelled by admin'); setCell_(h2.row, 'Decided at (WIB)', ymdhms_(now)); setCell_(h2.row, 'Decided ms', now);
     log_(String(h2.v[0]), 'CANCELLED_ADMIN', 'Admin', clean_(b.reason, 200));
     return {ok: true};
+  }
+  if (a === 'a_reactivate') {   /* v1.24: Admin brings a Cancelled pass back (Awaiting signatures, or Pending release if a signed copy is already on file) */
+    var h3 = rowOf_(b.ref);
+    if (!h3) return {ok: false, err: 'notfound'};
+    if (String(h3.v[PC['Status']]) !== ST_CAN) return {ok: false, err: 'not_cancelled', status: String(h3.v[PC['Status']])};
+    var signed3 = String(h3.v[PC['Signed IDs']] || '').replace(/[, ]/g, '') !== '', today3 = ymd_(now), moved3 = String(h3.v[PC['Date']]) < today3;
+    setCell_(h3.row, 'Status', signed3 ? ST_PEND : ST_WAIT); setCell_(h3.row, 'Cancelled reason', ''); setCell_(h3.row, 'Decided at (WIB)', ''); setCell_(h3.row, 'Decided ms', '');
+    if (moved3) setCell_(h3.row, 'Date', today3);   /* a pass is valid only on its date: an old one would read Expired at once */
+    log_(String(h3.v[0]), 'REACTIVATED_ADMIN', 'Admin', (clean_(b.reason, 200) || '') + (moved3 ? ' | date moved from ' + String(h3.v[PC['Date']]) + ' to ' + today3 : ''));
+    return {ok: true, status: signed3 ? ST_PEND : ST_WAIT, dateMoved: moved3, date: moved3 ? today3 : String(h3.v[PC['Date']])};
   }
   if (a === 'a_delete') {
     var refs = (Array.isArray(b.refs) ? b.refs : [b.ref]).map(function (x) { return String(x || '').trim().toUpperCase(); }).filter(function (x) { return x; }).slice(0, 50);
